@@ -153,10 +153,19 @@ first line.
 
 ```
 make            # builds ./sfile (gcc, -O2 -Wall -Wextra, no exotic deps)
+make stag sgeo  # builds the geotag tools (see below)
 make table      # regenerate src/formats.h from tools/all_formats.cpp
 make test       # run the per-format test loop over samples/
 make install    # install to /usr/local/bin (PREFIX=... to change)
 ```
+
+> **For now, build the geotag tools with `make stag sgeo`, not
+> `make`.** The `all` target builds `sfile` too, and `sfile`
+> currently needs `src/geotag.c` — the geotagging-decoder file,
+> still uncommitted work in the decoder job's clone — so `make`
+> fails in a fresh clone. `make stag sgeo` does not touch `sfile`
+> and works. Once the decoders land, `make` builds everything
+> again.
 
 ## Usage
 
@@ -196,6 +205,9 @@ values) is fixed in `tools/overrides.json` and the table regenerated.
 sfile/
   src/sfile.c           the engine (generic; no per-format code)
   src/scar.c            file carver built on the format table
+  src/stag.c            geotag CSV tabulator (see below)
+  src/sgeo.c            geotag map plotter (see below)
+  src/geotag_client.c   the stag/sgeo <-> sfile seam (runs sfile, parses "Geotagging:")
   src/footers.h         footer/trailer signatures used by scar
   src/formats.h         generated format table (do not edit by hand)
   src/formats.json      the table as JSON (source of truth for tests)
@@ -206,9 +218,12 @@ sfile/
   tools/get_sample_urls.py  extracts sample_urls.json from the raw pages
   tools/extract_cpp.py  extracts all_formats.cpp from the raw pages
   tests/run_tests.py    the per-format test loop
+  tests/run_tests.sh    the stag/sgeo test suite (8 checks, fake sfile + local tile server)
   tests/test_scar.py    synthetic-image test for scar (make test-scar)
   tests/results.json    latest test results
   docs/scar.md          scar usage, carving decisions, limits
+  docs/stag-sgeo.md     stag/sgeo usage, CSV format, map + attribution, network dependency
+  docs/geotag-contract.md  the sfile <-> stag/sgeo geotag seam (what sfile prints, what the client accepts)
   samples/              one real sample file per format + manifests
 ```
 
@@ -226,6 +241,38 @@ $ scar image.dd        # carves into ./carved/, prints a report table
 
 See `docs/scar.md` for a full example run (real output), how carving
 decisions are made, and the limits.
+
+## Geotags: stag and sgeo
+
+`stag` scans a directory of photos/videos and writes one CSV row per
+file (`file,format,latitude,longitude,altitude,datum,timestamp,source`);
+every scanned file gets a row, with empty geo fields when no location
+was found. `sgeo` plots the geotagged files on an OpenStreetMap image
+(one red marker each, attribution baked onto the PNG). Both run the
+`sfile` binary and parse its `Geotagging:` section — they never parse
+containers themselves; the seam is `docs/geotag-contract.md`.
+
+```console
+$ make stag sgeo        # build (not `make` — see docs/stag-sgeo.md)
+$ stag photos/          # -> geotags.csv in the cwd
+$ sgeo photos/          # -> map.png in the cwd (fetches OSM tiles at runtime)
+```
+
+Real output (San Francisco + Tokyo EXIF GPS, via the decoder build
+of sfile):
+
+```text
+file,format,latitude,longitude,altitude,datum,timestamp,source
+plain.jpg,JPEG image,,,,,,
+sf_real.jpg,JPEG image,37.774929,-122.419418,12.000,WGS-84,2024-05-01 12:34:56,EXIF GPS IFD (JPEG APP1 segment)
+tokyo_real.jpg,JPEG image,35.676200,139.650300,,WGS-84,,EXIF GPS IFD (JPEG APP1 segment)
+```
+
+`sgeo` needs network access to tile.openstreetmap.org when it runs,
+and the `© OpenStreetMap contributors` attribution drawn on the image
+must stay there. See `docs/stag-sgeo.md` for the full usage, the CSV
+format and the empty-coords rule, the test suite
+(`tests/run_tests.sh`, 8/8 pass), and the build caveat.
 
 ## Sources
 
