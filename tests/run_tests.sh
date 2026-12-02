@@ -3,7 +3,9 @@
 #   PATH=tests/bin:$PATH   (fake `sfile` with canned GPS values)
 #   SGEO_TILE_BASE=http://127.0.0.1:<port>  (tests/tile_server.py)
 # Cases: multi-file dir (CSV byte-for-byte + map markers), single
-# point, no-geotag dir, empty dir, and the default outfiles.
+# point, no-geotag dir, empty dir, the default outfiles, and
+# sgeo --trip (ordered polyline + time labels from a synthetic CSV,
+# single point, and the failure cases).
 # Usage: ./tests/run_tests.sh   (run from the repo root)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -98,6 +100,60 @@ if [ -s "$TMP/cwd/geotags.csv" ] && [ -s "$TMP/cwd/map.png" ]; then
 else
     fail "default outfiles geotags.csv / map.png"
 fi
+
+# 7. sgeo --trip: synthetic CSV, rows out of timestamp order.
+# b.jpg uses the EXIF-colon timestamp form stag's fallback passes
+# through, so the sort must handle mixed ISO/EXIF formats; e.jpg has
+# no timestamp and goes last; plain.jpg has no coords and is skipped.
+cat > "$TMP/trip.csv" <<'EOF'
+file,format,latitude,longitude,altitude,datum,timestamp,source
+c.jpg,JPEG image,37.784900,-122.379400,,WGS-84,2024-05-01 10:00:00,EXIF GPS
+a.jpg,JPEG image,37.774900,-122.419400,,WGS-84,2024-05-01 08:00:00,EXIF GPS
+d.jpg,JPEG image,37.754900,-122.439400,,WGS-84,2024-05-01 11:00:00,EXIF GPS
+b.jpg,JPEG image,37.804900,-122.409400,,WGS-84,2024:05:01 09:00:00,EXIF GPS
+e.jpg,JPEG image,37.794900,-122.439400,,WGS-84,,EXIF GPS
+plain.jpg,JPEG image,,,,,,
+EOF
+if ./sgeo --trip "$TMP/trip.csv" "$TMP/trip.png" 2>"$TMP/trip.log"; then
+    python3 tests/check_map.py "$TMP/trip.png" 5 >/tmp/check-trip-map.txt 2>&1 \
+        && python3 tests/check_trip.py "$TMP/trip.csv" "$TMP/trip.png" >/tmp/check-trip.txt 2>&1 \
+        && pass "sgeo --trip ordered polyline + time labels" \
+        || { fail "sgeo --trip ordered polyline + time labels"; cat /tmp/check-trip-map.txt /tmp/check-trip.txt "$TMP/trip.log"; }
+else
+    fail "sgeo --trip exit 0"; cat "$TMP/trip.log"
+fi
+
+# 8. sgeo --trip: single point (marker + label, no line).
+cat > "$TMP/trip-one.csv" <<'EOF'
+file,format,latitude,longitude,altitude,datum,timestamp,source
+a.jpg,JPEG image,37.774900,-122.419400,,WGS-84,2024-05-01 08:00:00,EXIF GPS
+EOF
+if ./sgeo --trip "$TMP/trip-one.csv" "$TMP/trip-one.png" 2>/dev/null; then
+    python3 tests/check_map.py "$TMP/trip-one.png" 1 >/tmp/check-trip1.txt 2>&1 \
+        && pass "sgeo --trip single point" \
+        || { fail "sgeo --trip single point"; cat /tmp/check-trip1.txt; }
+else
+    fail "sgeo --trip single point exit 0"
+fi
+
+# 9. sgeo --trip failures: no geotags, bad header, missing file.
+# Each must exit non-zero, print its message, and write no file.
+cat > "$TMP/trip-nogeo.csv" <<'EOF'
+file,format,latitude,longitude,altitude,datum,timestamp,source
+plain.jpg,JPEG image,,,,,,
+EOF
+printf 'not,a,stag,csv\n1,2,3\n' > "$TMP/trip-bad.csv"
+trip_fail=0
+./sgeo --trip "$TMP/trip-nogeo.csv" "$TMP/trip-nogeo.png" 2>"$TMP/trip-nogeo.err" && trip_fail=1
+[ -e "$TMP/trip-nogeo.png" ] && trip_fail=1
+grep -q "no geotagged" "$TMP/trip-nogeo.err" || trip_fail=1
+./sgeo --trip "$TMP/trip-bad.csv" "$TMP/trip-bad.png" 2>"$TMP/trip-bad.err" && trip_fail=1
+[ -e "$TMP/trip-bad.png" ] && trip_fail=1
+grep -q "not a stag CSV" "$TMP/trip-bad.err" || trip_fail=1
+./sgeo --trip "$TMP/trip-missing.csv" "$TMP/trip-missing.png" 2>/dev/null && trip_fail=1
+[ -e "$TMP/trip-missing.png" ] && trip_fail=1
+[ "$trip_fail" = 0 ] && pass "sgeo --trip failures (no geotags, bad header, missing file)" \
+    || { fail "sgeo --trip failures"; cat "$TMP/trip-nogeo.err" "$TMP/trip-bad.err"; }
 
 echo "stag/sgeo tests: $([ "$FAIL" = 0 ] && echo ALL PASS || echo FAILURES PRESENT)"
 exit "$FAIL"

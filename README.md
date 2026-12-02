@@ -316,7 +316,7 @@ sfile/
   tools/get_sample_urls.py  extracts sample_urls.json from the raw pages
   tools/extract_cpp.py  extracts all_formats.cpp from the raw pages
   tests/run_tests.py    the per-format test loop
-  tests/run_tests.sh    the stag/sgeo test suite (8 checks, fake sfile + local tile server)
+  tests/run_tests.sh    the stag/sgeo test suite (11 checks, fake sfile + local tile server)
   tests/test_json.py    --json tests: parses + matches the text table (make test-json)
   tests/test_lib.sh     library link test, static + shared (make test-lib)
   tests/test_library.c  link-test program (decodes via the public API only)
@@ -327,6 +327,7 @@ sfile/
   docs/json.md          --json output: schema, geotags, examples
   docs/library.md       libsfile: API, building, example, tests
   docs/stag-sgeo.md     stag/sgeo usage, CSV format, map + attribution, network dependency
+  docs/trip-path.md     sgeo --trip: the journey as a polyline with time labels
   docs/geotag-contract.md  the sfile <-> stag/sgeo geotag seam (what sfile prints, what the client accepts)
   samples/              one real sample file per format + manifests
 ```
@@ -352,7 +353,10 @@ decisions are made, and the limits.
 file (`file,format,latitude,longitude,altitude,datum,timestamp,source`);
 every scanned file gets a row, with empty geo fields when no location
 was found. `sgeo` plots the geotagged files on an OpenStreetMap image
-(one red marker each, attribution baked onto the PNG). Both run the
+(one red marker each, attribution baked onto the PNG). `sgeo --trip
+geotags.csv` draws the same points as a journey instead: the rows in
+timestamp order, connected as a polyline with time labels (see
+`docs/trip-path.md`). Both run the
 `sfile` binary and parse its `Geotagging:` section — they never parse
 containers themselves; the seam is `docs/geotag-contract.md`.
 
@@ -376,7 +380,7 @@ tokyo_real.jpg,JPEG image,35.676200,139.650300,,WGS-84,,EXIF GPS IFD (JPEG APP1 
 and the `© OpenStreetMap contributors` attribution drawn on the image
 must stay there. See `docs/stag-sgeo.md` for the full usage, the CSV
 format and the empty-coords rule, the test suite
-(`tests/run_tests.sh`, 8/8 pass), and the build caveat.
+(`tests/run_tests.sh`, 11/11 pass), and the build caveat.
 
 ## Sources
 

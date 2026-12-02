@@ -169,6 +169,12 @@ $ file /tmp/realgeo-fresh.png
 San Francisco and Tokyo are far apart, so the zoom drops to 2 and
 the image is 1024x256 from 4 tiles.
 
+### Trip path
+
+`sgeo --trip <csv> [outfile]` draws the journey a stag CSV records
+— the geotagged rows in timestamp order, as a polyline with time
+labels — instead of just markers. See `docs/trip-path.md`.
+
 ### No geotags
 
 If no file in the directory has a location, `sgeo` prints an error
@@ -208,7 +214,7 @@ tile server.
 end to end with a fake `sfile` (`tests/bin/sfile`, canned GPS values
 dispatched on filename) and a local tile server
 (`tests/tile_server.py`, via `$SGEO_TILE_BASE`), so the suite is
-offline. Eight checks, all passing:
+offline. Eleven checks, all passing:
 
 ```console
 $ ./tests/run_tests.sh
@@ -220,6 +226,9 @@ PASS: sgeo no-geotag: non-zero, message, no file
 PASS: stag empty-dir CSV (header only)
 PASS: sgeo empty-dir: non-zero, no file
 PASS: default outfiles geotags.csv / map.png
+PASS: sgeo --trip ordered polyline + time labels
+PASS: sgeo --trip single point
+PASS: sgeo --trip failures (no geotags, bad header, missing file)
 stag/sgeo tests: ALL PASS
 ```
 
@@ -228,5 +237,11 @@ Cases covered: a multi-file directory (CSV byte-for-byte against
 attribution plaque), a single point, a no-geotag directory (stag
 rows are empty, sgeo fails with no file), an empty directory (stag
 header only, sgeo fails with no file), and the default outfiles
-(`geotags.csv` / `map.png` in the cwd). The real-file path against
-the decoder build of sfile is shown in the examples above.
+(`geotags.csv` / `map.png` in the cwd). The `--trip` cases use a
+synthetic CSV (rows out of timestamp order, one EXIF-colon timestamp,
+one untimestamped row, one row with no geotag): `tests/check_trip.py`
+re-implements the projection and checks the markers land on their
+projected points, the blue line follows the timestamp-ordered legs
+(and not the file-order hops), and every timestamped marker has a
+label plaque. The real-file path against the decoder build of sfile
+is shown in the examples above.
