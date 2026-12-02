@@ -25,8 +25,9 @@ Header (big-endian):
 
 ## Coverage
 
-831 formats (the 849 that exist at fileformat.vpscoder.com — "860" is the
-max task number; 11 numbers have no published page). The format table is
+850 formats (the 849 that exist at fileformat.vpscoder.com — "860" is the
+max task number; 11 numbers have no published page — plus WebP, added as
+task 861, which has no published page). The format table is
 derived from the C/C++ reference code for each format (see
 `tools/all_formats.cpp`, 833 code blocks from 831 tasks) plus a curated
 magic table and hand overrides for well-known container formats
@@ -50,20 +51,73 @@ with no C/C++ code at all (108, 151, 172, 233, 300, 312, 345, 369, 398, 408,
 532, 623, 671, 720, 741, 757, 793, 794) are `nocode`/`nocode-text` unless a
 hand override exists for them (300 ICE and 398 MKA have overrides).
 
+## Geotagging
+
+After the header table, `sfile` prints a `Geotagging:` section for the
+formats where GPS location genuinely exists, decoding it from the
+container's own metadata (never invented). Latitude/longitude are decimal
+degrees (with the DMS form in parentheses), altitude is metres above (or
+below) sea level, datum defaults to WGS-84 (EPSG:4326), and the timestamp
+is normalised to ISO `YYYY-MM-DD HH:MM:SS` UTC.
+
+| format | task(s) | source decoded |
+|---|---|---|
+| JPEG, TIFF, CR2, NEF, DNG | 331/332, 730, 109, 445, 144 | EXIF GPS IFD via IFD0 tag 0x8825 (EXIF 2.32: 0x0000 version, 0x0001/0x0002 lat ref/value, 0x0003/0x0004 lon, 0x0005/0x0006 alt ref/value, 0x0007 timestamp, 0x0012 datum, 0x001D datestamp; RATIONAL[3] DMS) |
+| GeoTIFF | 257 | ModelTiepointTag 33922 / ModelTransformationTag 34264 + GeoKeyDirectoryTag 34735 (GeoKey 2048 = 4326 WGS 84) |
+| PNG | 564 | `eXIf` chunk (raw TIFF) and XMP in `iTXt` keyword `XML:com.adobe.xmp` |
+| WebP | 861 | `EXIF` and `XMP ` chunks (WebP has no blog task; added as 861 — see `tools/overrides.json`) |
+| HEIC / HEIF / AVIF | 286, 287, 48 | Exif item in `meta` via `iinf`/`iloc`; XMP as a mime item (`item_type` "mime", content type `application/rdf+xml`) |
+| MP4 / MOV / M4V / F4V / M4A | 415, 412, 373, 207, 370 | `moov/udta` (c)xyz atom (ISO 6709 string; canonical QuickTime text layout `[u16 size][u16 lang]text`, bare strings also accepted), `moov/udta/meta` key `com.apple.quicktime.location.ISO6709` (keys/ilst), XMP in `udta/XMP_` and in a top-level `uuid` box (UUID BE7ACFCB-97A9-42E8-9C71-999491E3AFAC — the layout exiftool itself writes) |
+| 3GP / 3G2 | 4, 3 | `moov/udta` loci box (3GPP TS 26.244: signed 16.16 fixed-point lon/lat/alt) |
+| CR3 | 110 | GPS IFD in the CMT4 box inside `moov/uuid` (Canon); XMP via the CTBO table entry 1 |
+| EXR | 199 | header attributes `longitude` / `latitude` / `altitude` (float32, degrees E/N, metres) |
+| JP2 | 329 | XMP in the `uuid` box (UUID BE7ACFCB-97A9-42E8-9C71-999491E3AFAC) or an `xml ` box |
+| PSD | 575 | EXIF in image resource 1058 (0x0422), XMP in resource 1060 (0x0424) |
+| MKV / WebM | 399, 805 | XMP attachment only (no native GPS field exists) |
+| AVI / DIVX | 47, 140 | XMP in the `_PMX` chunk only (no native GPS field exists) |
+
+Deliberately **not** decoded: raw `.j2k` codestreams (no metadata),
+MKV free-text `RECORDING_LOCATION` / `LOCATION` tags and AVI RIFF INFO
+chunks (free text, not coordinates — a test fixture proves they are not
+reported as GPS), WAV iXML LOCATION, JPEG XL Exif boxes. XMP coordinates
+are accepted in DMS (`37,46,29.64N`), decimal-minutes (`37,46.494N`),
+and bare-decimal forms.
+
+Implementation is a dedicated pass in `src/geotag.c` / `src/geotag.h`
+(dispatched from `main()` by task number — the fixed-offset header table
+cannot express variable-offset metadata). A library entry point
+`geotag_scan(path, task, out, max_results)` is declared in `geotag.h`;
+the printed field names (`source:`, `gps_latitude:`, `gps_longitude:`,
+`gps_altitude_m:`, `gps_datum:`, `gps_datetime_utc:`, `none found
+(searched...)`) are the stable output contract — other tools parse them.
+
+Tests: `tests/geotag/make_geotag_tests.py` builds 26 fixtures with known
+values (lat 37.7749 N, lon 122.4194 W, alt 10 m; MP4 keys/ilst uses the
+published worked example, alt 30 m) plus two negative fixtures, and
+`tests/geotag/run_geotag_tests.py` asserts sfile round-trips them
+(26 PASS). Fixtures were cross-checked against exiftool 13.50, which
+independently reads the same values from every fixture it supports
+(including the real-world layouts: QuickTime text-prefixed (c)xyz,
+`moov/udta/meta` with an `hdlr` child, HEIC mime content-type, EXR magic
+`76 2F 31 01`, CR3 CMT4). Real files written by exiftool (JPEG EXIF,
+MP4 XMP uuid) and ffmpeg (MP4 `loci` box — ffmpeg writes `location`
+metadata as loci, not (c)xyz) were also decoded and agree.
+
 ## Testing
 
 `tests/run_tests.py` runs `sfile` on every sample in `samples/` (one real
 sample file per format, collected from the task pages' download links or by
 web search) and records PASS / PARTIAL / FAIL / NO SAMPLE in
-`tests/results.json`. Latest run (Nov 25, 2026, after the PARTIAL round
-that triaged all 136 partials and converted 39 to PASS):
+`tests/results.json`. Latest run (Dec 2, 2026, after the geotagging
+round; counts unchanged from the Nov 25 PARTIAL round except NO SAMPLE
+104 -> 105 for the new WebP task):
 
 | result | count | meaning |
 |---|---|---|
 | PASS | 650 | identified and header decoded |
 | PARTIAL | 97 | identified, no fixed header layout exists (see below) |
 | FAIL | 2 | the 2 unresolvable duplicates 312 (.INI) = 311 and 520 (.PBO) = 519 |
-| NO SAMPLE | 104 | no real sample file found yet (of 853 tasks counted by the harness, which includes 4 task numbers with no published page: 202, 214, 292, 389) |
+| NO SAMPLE | 105 | no real sample file found yet (of 854 tasks counted by the harness, which includes 4 task numbers with no published page: 202, 214, 292, 389, plus WebP task 861) |
 
 ### The PARTIAL tail (97) — why no layout exists
 

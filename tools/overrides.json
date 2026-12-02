@@ -7555,6 +7555,34 @@
   "magic_off": 0,
   "name": "Zstandard archive"
  },
+ "861": {
+  "endian": "le",
+  "ext": ".WEBP",
+  "fields": [
+   {
+    "kind": "ascii",
+    "name": "signature",
+    "offset": 0,
+    "size": 4
+   },
+   {
+    "kind": "u32",
+    "name": "file_size",
+    "offset": 4,
+    "size": 4
+   },
+   {
+    "kind": "ascii",
+    "name": "form_type",
+    "offset": 8,
+    "size": 4
+   }
+  ],
+  "magic": "52494646",
+  "magic_off": 0,
+  "name": "WebP image",
+  "notes": "No blog task: WebP is not among the 860 fileformat.vpscoder.com tasks (task 861 assigned here for sfile coverage). RIFF container, form type WEBP (RFC 9649). EXIF in an EXIF chunk, XMP in an XMP chunk; see src/geotag.c."
+ },
  "9": {
   "magic": "213c617263683e0a",
   "notes": "static libraries are ar archives, like .deb"

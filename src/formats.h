@@ -4990,6 +4990,11 @@ static const SField fmt_860_fields[] = {
     { "magic", 0, 4, FK_BYTES },
     { "frame_header", 4, 1, FK_U8 },
 };
+static const SField fmt_861_fields[] = {
+    { "signature", 0, 4, FK_ASCII },
+    { "file_size", 4, 4, FK_U32 },
+    { "form_type", 8, 4, FK_ASCII },
+};
 
 static const SFormat sfile_formats[] = {
     { 1, ".3DS", "Three DS", "\x4d\x4d", 2, 0, fmt_1_fields, 2, FMT_BINARY, 0 },
@@ -5841,6 +5846,7 @@ static const SFormat sfile_formats[] = {
     { 858, ".ZRX", "ZRX file", "", 0, 0, NULL, 0, FMT_TEXT, 0 },
     { 859, ".ZS", "ZS file", "\xab\x5a\x53\x66\x69\x4c\x65\x01", 8, 0, fmt_859_fields, 9, FMT_BINARY, 0 },
     { 860, ".ZST", "Zstandard archive", "\x28\xb5\x2f\xfd", 4, 0, fmt_860_fields, 2, FMT_BINARY, 0 },
+    { 861, ".WEBP", "WebP image", "\x52\x49\x46\x46", 4, 0, fmt_861_fields, 3, FMT_BINARY, 0 },
 };
-static const int sfile_nformats = 849;
+static const int sfile_nformats = 850;
 #endif

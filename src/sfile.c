@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 
 #include "formats.h"
+#include "geotag.h"
 
 #define HDR_WIN 65536   /* header window: how much of the file we read */
 #define HEXDUMP_LEN 64  /* bytes shown for unknown / magic-only formats */
@@ -284,6 +285,8 @@ int main(int argc, char **argv) {
         print_hex(buf, n < HEXDUMP_LEN ? n : HEXDUMP_LEN);
         printf("\n");
     }
+    decode_geotag(path, fmt->task);
+
     free(buf);
     return 0;
 }
