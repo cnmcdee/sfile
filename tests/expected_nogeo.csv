@@ -1,0 +1,3 @@
+file,format,latitude,longitude,altitude,datum,timestamp,source
+nogeo.png,PNG image,,,,,,
+plain.jpg,JPEG image,,,,,,
