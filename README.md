@@ -195,6 +195,8 @@ values) is fixed in `tools/overrides.json` and the table regenerated.
 ```
 sfile/
   src/sfile.c           the engine (generic; no per-format code)
+  src/scar.c            file carver built on the format table
+  src/footers.h         footer/trailer signatures used by scar
   src/formats.h         generated format table (do not edit by hand)
   src/formats.json      the table as JSON (source of truth for tests)
   tools/gen_formats.py  generator: reference code -> formats.json/.h
@@ -204,9 +206,26 @@ sfile/
   tools/get_sample_urls.py  extracts sample_urls.json from the raw pages
   tools/extract_cpp.py  extracts all_formats.cpp from the raw pages
   tests/run_tests.py    the per-format test loop
+  tests/test_scar.py    synthetic-image test for scar (make test-scar)
   tests/results.json    latest test results
+  docs/scar.md          scar usage, carving decisions, limits
   samples/              one real sample file per format + manifests
 ```
+
+## Carving: scar
+
+`scar` recovers deleted files from a raw disk image using the same
+format table: it scans for known magics and carves out each file it
+finds, with a report (offset, format, size, confidence) — see
+`docs/scar.md`.
+
+```
+$ make scar
+$ scar image.dd        # carves into ./carved/, prints a report table
+```
+
+See `docs/scar.md` for a full example run (real output), how carving
+decisions are made, and the limits.
 
 ## Sources
 
