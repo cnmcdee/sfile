@@ -2,5 +2,5 @@ file,format,latitude,longitude,altitude,datum,timestamp,source
 PARIS.JPG,JPEG image,48.856600,2.352200,,WGS-84,,EXIF GPS
 nyc.jpg,JPEG image,40.712800,-74.006000,10.000,WGS-84,2024:06:15 08:30:00,unknown
 plain.jpg,JPEG image,,,,,,
-sf.jpg,JPEG image,37.774929,-122.419418,12.000,WGS-84,2024:05:01 12:34:56,EXIF GPS
+sf.jpg,JPEG image,37.774929,-122.419418,12.000,WGS-84,2024-05-01 12:34:56,EXIF GPS
 tokyo.jpg,JPEG image,35.676200,139.650300,,WGS-84,,XMP

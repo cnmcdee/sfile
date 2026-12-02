@@ -29,7 +29,7 @@ Geotagging:
   gps_longitude: -122.419418 (122°25'9.90"W)
   gps_altitude_m: 12.000 (above sea level)
   gps_datum: WGS-84
-  gps_datetime_utc: 2024:05:01 12:34:56
+  gps_datetime_utc: 2024-05-01 12:34:56
 ```
 
 Field rules:
@@ -41,7 +41,7 @@ Field rules:
 | `gps_longitude: <decimal> (<DMS>)` | Same, signed decimal degrees. |
 | `gps_altitude_m: <value> (above\|below sea level)` | Metres above sea level, 3 decimals. Only printed when an altitude was recovered. `(below sea level)` means the value is a depth (client negates it). |
 | `gps_datum: <text>` | Datum as recorded, usually `WGS-84`. Some sources append a qualifier in parentheses, e.g. `WGS-84 (EPSG:4326)` (GeoTIFF), `WGS-84 (ISO 6709 default)` (QuickTime location), `WGS-84 (OpenEXR default)`. Only printed when known. |
-| `gps_datetime_utc: <datetime>` | UTC timestamp, `YYYY:MM:DD HH:MM:SS`. Date only (`YYYY:MM:DD`) when no time was recovered, time only when no date was. Only printed when known. |
+| `gps_datetime_utc: <datetime>` | UTC timestamp, ISO `YYYY-MM-DD HH:MM:SS`. The decoder normalises EXIF dates (`YYYY:MM:DD` as stored) to dashes so the field is machine-parseable. Date only (`YYYY-MM-DD`) when no time was recovered, time only when no date was. Only printed when known. |
 
 No location found (format has a mechanism, but this file carries
 none):

@@ -51,7 +51,7 @@ if low == "sf.jpg":
     print("  gps_longitude: -122.419418 (122\xb025'9.90\"W)")
     print("  gps_altitude_m: 12.000 (above sea level)")
     print("  gps_datum: WGS-84")
-    print("  gps_datetime_utc: 2024:05:01 12:34:56")
+    print("  gps_datetime_utc: 2024-05-01 12:34:56")
 elif low == "paris.jpg":
     section("EXIF GPS", 48.856600, 2.352200)
 elif low == "tokyo.jpg":
