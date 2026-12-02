@@ -183,11 +183,15 @@ samples, gzip files saved as .bson) are deleted, not tested.
 **Table-driven, generic engine.** All per-format knowledge lives in the
 generated table `src/formats.h` (one entry per format: extension, name,
 magic bytes + offset, field list of name/offset/size/kind, endianness).
-The engine (`src/sfile.c`) contains no per-format decode logic — it walks
-the table, matches magic, and formats the fields. A format is never
-"guessed": the decode is derived from the collected reference code, a
-published format spec (the hand overrides), or a verified sample file,
-and the derivation is recorded per format in `src/formats.json`.
+The engine (`src/sfile_lib.c`, shipped as `libsfile` — see below)
+contains no per-format decode logic — it walks the table, matches
+magic, and formats the fields. The `sfile` CLI (`src/sfile.c`) is a
+thin wrapper over the library: it parses arguments and prints the
+library's `sfile_result`, as the human table or as JSON. A format is
+never "guessed": the decode is derived from the collected reference
+code, a published format spec (the hand overrides), or a verified
+sample file, and the derivation is recorded per format in
+`src/formats.json`.
 
 **Identification order.** Longest magic match wins. Several formats share
 a magic (all ZIP-based formats share `PK\x03\x04`; all RIFF formats share
@@ -207,9 +211,13 @@ first line.
 
 ```
 make            # builds ./sfile and ./scar (gcc, -O2 -Wall -Wextra, no exotic deps)
+make lib        # builds libsfile.a + libsfile.so.1.1.0 (see below)
 make stag sgeo  # builds the geotag tools (see below)
 make table      # regenerate src/formats.h from tools/all_formats.cpp
 make test       # run the per-format test loop over samples/
+make test-json  # JSON output tests (parses + matches the text table)
+make test-lib   # library link test, static and shared
+make test-geotag  # geotag decoder tests (26 fixtures)
 make install    # install to /usr/local/bin (PREFIX=... to change)
 ```
 
@@ -217,12 +225,51 @@ make install    # install to /usr/local/bin (PREFIX=... to change)
 ## Usage
 
 ```
-sfile <file>        identify + decode the header
+sfile <file>...      identify + decode the header (several files OK)
+sfile --json <file>...  same decode as JSON, one object per file (one per line)
 sfile --list        list all known formats (task, extension, name)
 sfile --help
+sfile --version
 ```
 
 Exit codes: 0 identified, 1 usage error, 2 file unreadable, 3 unknown format.
+With several files the worst code wins (unreadable beats unknown).
+
+## JSON output
+
+`sfile --json` prints the same decode as JSON (one compact object per
+file, one per line): format, offsets, decoded fields, and `geotags`
+when the file carries a location (from `geotag_scan()` — EXIF GPS,
+XMP, QuickTime, GeoTIFF, EXR, PSD, CR3). See `docs/json.md` for the
+schema and real examples.
+
+```sh
+$ sfile --json photo.png
+{"file":"photo.png","size":29,"identified":true,"format":{"task":564,"ext":".PNG","name":"PNG image","kind":"binary","endian":"big"},"identified_by":"magic","magic":{"bytes":"89 50 4e 47 0d 0a 1a 0a","offset":0},"header":{"endian":"big","fields":[{"offset":0,"size":8,"name":"signature","type":"bytes","value":"89 50 4e 47 0d 0a 1a 0a"},{"offset":8,"size":4,"name":"ihdr_length","type":"u32","value":13},{"offset":12,"size":4,"name":"ihdr_type","type":"ascii","value":"IHDR"},{"offset":16,"size":4,"name":"width","type":"u32","value":800},{"offset":20,"size":4,"name":"height","type":"u32","value":600},{"offset":24,"size":1,"name":"bit_depth","type":"u8","value":8},{"offset":25,"size":1,"name":"color_type","type":"u8","value":2},{"offset":26,"size":1,"name":"compression","type":"u8","value":0},{"offset":27,"size":1,"name":"filter","type":"u8","value":0},{"offset":28,"size":1,"name":"interlace","type":"u8","value":0}]},"geotags":[]}
+```
+
+## Library mode: libsfile
+
+The decode engine is also a linkable C library — `make lib` builds
+`libsfile.a` and `libsfile.so.1.1.0`, `make install` puts them in
+`$(PREFIX)/lib` with `sfile.h` + `geotag.h` in `$(PREFIX)/include`.
+Link it instead of shelling out to the `sfile` binary:
+
+```c
+#include "sfile.h"
+sfile_result r;
+sfile_decode_file("photo.png", &r);   /* 0 identified, 2 unreadable, 3 unknown */
+printf("%s, task %d, %d fields\n", r.name, r.task, r.nfields);
+sfile_free_result(&r);
+```
+
+```sh
+gcc prog.c -lsfile                 # shared (after make install)
+gcc prog.c libsfile.a              # static
+```
+
+See `docs/library.md` for the full API, a worked example with real
+output, and the tests (`make test-lib`).
 
 ## Testing
 
@@ -250,7 +297,11 @@ values) is fixed in `tools/overrides.json` and the table regenerated.
 
 ```
 sfile/
-  src/sfile.c           the engine (generic; no per-format code)
+  src/sfile.c           the CLI (thin wrapper over libsfile)
+  src/sfile.h           libsfile public API
+  src/sfile_lib.c       the decode engine (generic; no per-format code)
+  src/geotag.c          geotag decoders (EXIF/XMP/QuickTime/GeoTIFF/EXR/PSD/CR3)
+  src/geotag.h          geotag_scan() / GeoResult API
   src/scar.c            file carver built on the format table
   src/stag.c            geotag CSV tabulator (see below)
   src/sgeo.c            geotag map plotter (see below)
@@ -266,9 +317,15 @@ sfile/
   tools/extract_cpp.py  extracts all_formats.cpp from the raw pages
   tests/run_tests.py    the per-format test loop
   tests/run_tests.sh    the stag/sgeo test suite (8 checks, fake sfile + local tile server)
+  tests/test_json.py    --json tests: parses + matches the text table (make test-json)
+  tests/test_lib.sh     library link test, static + shared (make test-lib)
+  tests/test_library.c  link-test program (decodes via the public API only)
+  tests/make_fixtures.py  synthetic fixtures shared by the JSON/library tests
   tests/test_scar.py    synthetic-image test for scar (make test-scar)
   tests/results.json    latest test results
   docs/scar.md          scar usage, carving decisions, limits
+  docs/json.md          --json output: schema, geotags, examples
+  docs/library.md       libsfile: API, building, example, tests
   docs/stag-sgeo.md     stag/sgeo usage, CSV format, map + attribution, network dependency
   docs/geotag-contract.md  the sfile <-> stag/sgeo geotag seam (what sfile prints, what the client accepts)
   samples/              one real sample file per format + manifests

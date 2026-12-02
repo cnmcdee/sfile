@@ -11,3 +11,8 @@ LOOP_STATUS
 loop.log
 driver.pid
 scar
+
+libsfile.a
+libsfile.so
+libsfile.so.1
+libsfile.so.*
