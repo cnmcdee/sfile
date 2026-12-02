@@ -206,20 +206,13 @@ first line.
 ## Building
 
 ```
-make            # builds ./sfile (gcc, -O2 -Wall -Wextra, no exotic deps)
+make            # builds ./sfile and ./scar (gcc, -O2 -Wall -Wextra, no exotic deps)
 make stag sgeo  # builds the geotag tools (see below)
 make table      # regenerate src/formats.h from tools/all_formats.cpp
 make test       # run the per-format test loop over samples/
 make install    # install to /usr/local/bin (PREFIX=... to change)
 ```
 
-> **For now, build the geotag tools with `make stag sgeo`, not
-> `make`.** The `all` target builds `sfile` too, and `sfile`
-> currently needs `src/geotag.c` — the geotagging-decoder file,
-> still uncommitted work in the decoder job's clone — so `make`
-> fails in a fresh clone. `make stag sgeo` does not touch `sfile`
-> and works. Once the decoders land, `make` builds everything
-> again.
 
 ## Usage
 
@@ -307,7 +300,7 @@ was found. `sgeo` plots the geotagged files on an OpenStreetMap image
 containers themselves; the seam is `docs/geotag-contract.md`.
 
 ```console
-$ make stag sgeo        # build (not `make` — see docs/stag-sgeo.md)
+$ make stag sgeo        # build the geotag tools
 $ stag photos/          # -> geotags.csv in the cwd
 $ sgeo photos/          # -> map.png in the cwd (fetches OSM tiles at runtime)
 ```

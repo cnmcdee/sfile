@@ -12,7 +12,8 @@ parse image or video containers themselves. The exact seam — what
 ## Building
 
 ```console
-$ make stag sgeo
+$ make            # builds sfile (and scar)
+$ make stag sgeo  # builds the geotag tools
 ```
 
 `stag` needs only libm; `sgeo` links libpng and libcurl
@@ -20,20 +21,10 @@ $ make stag sgeo
 must be installed. Both need a built `sfile` binary at *runtime*, not
 at build time (see [Finding sfile](#finding-sfile)).
 
-> **For now, build with `make stag sgeo`, not `make`.** The pushed
-> Makefile's `all` target builds `sfile` too, and `sfile` currently
-> needs `src/geotag.c` — the geotagging-decoder file, which is still
-> uncommitted work in the decoder job's clone. In a fresh clone
-> `make` fails with:
->
-> ```console
-> $ make
-> make: *** No rule to make target 'src/geotag.c', needed by 'sfile'.  Stop.
-> ```
->
-> `make stag sgeo` does not touch `sfile` and works in a fresh clone
-> (verified Dec 2, 2026). Once the geotagging decoders land, `make`
-> builds everything again.
+The geotagging decoders landed Dec 2, 2026 (commit `b368998`), so a
+plain `make` works in a fresh clone again (verified Dec 2, 2026).
+`make stag sgeo` remains the minimal build for just the geotag tools:
+it does not touch `sfile`.
 
 ## Finding sfile
 
